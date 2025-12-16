@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Improved Set Variable Node</title>
+<style>
+    /* --- Base Variables --- */
+    :root {
+        --primary: #6200EE;
+        --bg: #F4F5F7;
+        --surface: #FFFFFF;
+        --border: #E0E0E0;
+        --text: #212121;
+        --text-sub: #666666;
+        --radius: 8px;
+    }
+
+    body {
+        background-color: #e5e5e5;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        display: flex; justify-content: flex-end; /* 사이드 패널 느낌 */
+        height: 100vh; margin: 0; padding-right: 20px;
+        align-items: center;
+    }
+
+    /* --- Side Panel Container --- */
+    .side-panel {
+        width: 400px;
+        height: 600px;
+        background: var(--surface);
+        border-radius: var(--radius);
+        box-shadow: -4px 0 12px rgba(0,0,0,0.1);
+        display: flex; flex-direction: column;
+        overflow: hidden;
+    }
+
+    /* --- Header --- */
+    .header {
+        background: var(--primary);
+        color: white;
+        padding: 16px 20px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .header-title { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+
+    /* --- Body --- */
+    .body {
+        padding: 20px;
+        flex: 1;
+        display: flex; flex-direction: column; gap: 24px;
+        overflow-y: auto;
+    }
+
+    /* --- Form Group --- */
+    .form-group { display: flex; flex-direction: column; gap: 8px; }
+    .label { font-size: 13px; font-weight: 700; color: var(--text-sub); }
+
+    .input-box {
+        padding: 10px; border: 1px solid var(--border); border-radius: 4px;
+        font-size: 14px; width: 100%; box-sizing: border-box;
+    }
+
+    /* --- [NEW] Assignment Type Tabs --- */
+    .type-tabs {
+        display: flex;
+        background: #F5F5F5;
+        border-radius: 4px;
+        padding: 4px;
+        gap: 4px;
+    }
+    .tab {
+        flex: 1;
+        text-align: center;
+        padding: 8px 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: #888;
+        cursor: pointer;
+        border-radius: 4px;
+        transition: 0.2s;
+        display: flex; justify-content: center; align-items: center; gap: 4px;
+    }
+    .tab.active {
+        background: white;
+        color: var(--primary);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    /* --- Document Picker UI (Condition: Document Tab) --- */
+    .doc-picker-area {
+        border: 1px solid var(--primary);
+        background: #F3E5F5;
+        border-radius: 4px;
+        padding: 12px;
+        animation: fadeIn 0.2s;
+    }
+    .picker-btn {
+        background: white;
+        border: 1px solid #D1C4E9;
+        color: var(--primary);
+        width: 100%;
+        padding: 10px;
+        border-radius: 4px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .picker-btn:hover { background: #FAF5FF; }
+
+    .selected-file {
+        margin-top: 8px;
+        display: flex; align-items: center; gap: 8px;
+        font-size: 12px; color: #333;
+        background: white; padding: 8px; border-radius: 4px; border: 1px solid #E0E0E0;
+    }
+
+    /* --- Footer --- */
+    .footer {
+        padding: 16px 20px;
+        border-top: 1px solid var(--border);
+        text-align: right;
+    }
+    .btn-apply {
+        background: var(--primary); color: white; border: none;
+        padding: 10px 24px; border-radius: 4px; font-weight: 600; cursor: pointer;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+    <div class="side-panel">
+        <div class="header">
+            <div class="header-title">
+                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                변수값 설정
+            </div>
+            <div style="cursor:pointer;">✕</div>
+        </div>
+
+        <div class="body">
+
+            <div class="form-group">
+                <label class="label">저장할 변수</label>
+                <select class="input-box" style="background:white;">
+                    <option>@DOC_CONTEXT (문서내용)</option>
+                    <option>@TEMP_VAR</option>
+                    <option>+ 새 변수 추가</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="label">할당할 값의 유형</label>
+                <div class="type-tabs">
+                    <div class="tab" onclick="switchTab(0)">📝 직접 입력</div>
+                    <div class="tab" onclick="switchTab(1)">🔗 변수 참조</div>
+                    <div class="tab active" onclick="switchTab(2)">📄 문서/지식</div>
+                </div>
+            </div>
+
+            <div class="form-group" id="value-area">
+                <label class="label">참조할 문서 선택</label>
+
+                <div class="doc-picker-area">
+                    <div style="font-size:11px; color:#666; margin-bottom:8px;">
+                        선택한 문서의 <b>전체 텍스트</b>가 변수에 저장됩니다.
+                    </div>
+
+                    <button class="picker-btn">
+                        <span>📂 문서 보관함 열기</span>
+                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+                    </button>
+
+                    <div class="selected-file">
+                        <span style="color:#D32F2F;">📄</span>
+                        <div style="flex:1;">
+                            <div style="font-weight:600;">[HR] 2025 환불규정.pdf</div>
+                            <div style="font-size:10px; color:#888;">KB_ID: kb_19283 · 2.4MB</div>
+                        </div>
+                        <div style="cursor:pointer; color:#999;">✕</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="label">메모</label>
+                <textarea class="input-box" rows="3" placeholder="이 변수에 대한 설명"></textarea>
+            </div>
+        </div>
+
+        <div class="footer">
+            <button class="btn-apply">적용</button>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(index) {
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(t => t.classList.remove('active'));
+            tabs[index].classList.add('active');
+            // 실제 구현 시에는 여기서 하단 value-area의 내용을 교체합니다.
+        }
+    </script>
+</body>
+</html>
