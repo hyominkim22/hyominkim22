@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Improved Set Variable Node</title>
+<style>
+    /* --- Base Variables --- */
+    :root {
+        --primary: #6200EE;
+        --bg: #F4F5F7;
+        --surface: #FFFFFF;
+        --border: #E0E0E0;
+        --text: #212121;
+        --text-sub: #666666;
+        --radius: 8px;
+    }
+
+    body {
+        background-color: #e5e5e5;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        display: flex; justify-content: flex-end;
+        height: 100vh; margin: 0; padding-right: 20px;
+        align-items: center;
+    }
+
+    /* --- Side Panel Container --- */
+    .side-panel {
+        width: 400px;
+        height: 600px;
+        background: var(--surface);
+        border-radius: var(--radius);
+        box-shadow: -4px 0 12px rgba(0,0,0,0.1);
+        display: flex; flex-direction: column;
+        overflow: hidden;
+    }
+
+    /* --- Header --- */
+    .header {
+        background: var(--primary);
+        color: white;
+        padding: 16px 20px;
+        display: flex; justify-content: space-between; align-items: center;
+    }
+    .header-title { font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .header-close { cursor: pointer; opacity: 0.8; transition: opacity 0.2s; }
+    .header-close:hover { opacity: 1; }
+
+    /* --- Body --- */
+    .body {
+        padding: 20px;
+        flex: 1;
+        display: flex; flex-direction: column; gap: 24px;
+        overflow-y: auto;
+    }
+
+    /* --- Form Group --- */
+    .form-group { display: flex; flex-direction: column; gap: 8px; }
+    .label { font-size: 13px; font-weight: 700; color: var(--text-sub); }
+
+    .input-box {
+        padding: 10px; border: 1px solid var(--border); border-radius: 4px;
+        font-size: 14px; width: 100%; box-sizing: border-box;
+    }
+    .input-box:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 2px rgba(98, 0, 238, 0.1);
+    }
+
+    /* --- Assignment Type Tabs --- */
+    .type-tabs {
+        display: flex;
+        background: #F5F5F5;
+        border-radius: 4px;
+        padding: 4px;
+        gap: 4px;
+    }
+    .tab {
+        flex: 1;
+        text-align: center;
+        padding: 8px 0;
+        font-size: 12px;
+        font-weight: 600;
+        color: #888;
+        cursor: pointer;
+        border-radius: 4px;
+        transition: 0.2s;
+        display: flex; justify-content: center; align-items: center; gap: 4px;
+    }
+    .tab:hover {
+        background: rgba(255,255,255,0.5);
+        color: #666;
+    }
+    .tab.active {
+        background: white;
+        color: var(--primary);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    /* --- Value Input Areas --- */
+    .value-area {
+        display: none;
+        animation: fadeIn 0.2s;
+    }
+    .value-area.active {
+        display: block;
+    }
+
+    /* --- Direct Input Area --- */
+    .direct-input-area textarea {
+        min-height: 100px;
+        resize: vertical;
+    }
+
+    /* --- Variable Reference Area --- */
+    .var-ref-area .var-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+    .var-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+    .var-item:hover {
+        border-color: var(--primary);
+        background: #FAF5FF;
+    }
+    .var-item.selected {
+        border-color: var(--primary);
+        background: #F3E5F5;
+    }
+    .var-item-icon {
+        width: 32px;
+        height: 32px;
+        background: #E8EAF6;
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+    }
+    .var-item-info {
+        flex: 1;
+    }
+    .var-item-name {
+        font-weight: 600;
+        font-size: 13px;
+        color: var(--text);
+    }
+    .var-item-desc {
+        font-size: 11px;
+        color: var(--text-sub);
+    }
+
+    /* --- Document Picker UI --- */
+    .doc-picker-area {
+        border: 1px solid var(--primary);
+        background: #F3E5F5;
+        border-radius: 4px;
+        padding: 12px;
+    }
+    .picker-hint {
+        font-size: 11px;
+        color: #666;
+        margin-bottom: 8px;
+    }
+    .picker-btn {
+        background: white;
+        border: 1px solid #D1C4E9;
+        color: var(--primary);
+        width: 100%;
+        padding: 10px;
+        border-radius: 4px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex; justify-content: space-between; align-items: center;
+        transition: 0.2s;
+    }
+    .picker-btn:hover { background: #FAF5FF; }
+
+    .selected-file {
+        margin-top: 8px;
+        display: flex; align-items: center; gap: 8px;
+        font-size: 12px; color: #333;
+        background: white; padding: 8px; border-radius: 4px; border: 1px solid #E0E0E0;
+    }
+    .selected-file-icon {
+        color: #D32F2F;
+    }
+    .selected-file-info {
+        flex: 1;
+    }
+    .selected-file-name {
+        font-weight: 600;
+    }
+    .selected-file-meta {
+        font-size: 10px;
+        color: #888;
+    }
+    .selected-file-remove {
+        cursor: pointer;
+        color: #999;
+        padding: 4px;
+        transition: color 0.2s;
+    }
+    .selected-file-remove:hover {
+        color: #D32F2F;
+    }
+
+    /* --- Footer --- */
+    .footer {
+        padding: 16px 20px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+    }
+    .btn {
+        padding: 10px 24px;
+        border-radius: 4px;
+        font-weight: 600;
+        cursor: pointer;
+        font-size: 14px;
+        transition: 0.2s;
+    }
+    .btn-cancel {
+        background: transparent;
+        border: 1px solid var(--border);
+        color: var(--text-sub);
+    }
+    .btn-cancel:hover {
+        background: #F5F5F5;
+    }
+    .btn-apply {
+        background: var(--primary);
+        color: white;
+        border: none;
+    }
+    .btn-apply:hover {
+        background: #5000D6;
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-5px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+</style>
+</head>
+<body>
+
+    <div class="side-panel">
+        <div class="header">
+            <div class="header-title">
+                <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                </svg>
+                변수값 설정
+            </div>
+            <div class="header-close" title="닫기">✕</div>
+        </div>
+
+        <div class="body">
+
+            <div class="form-group">
+                <label class="label">저장할 변수</label>
+                <select class="input-box" id="variable-select" style="background:white;">
+                    <option value="doc_context">@DOC_CONTEXT (문서내용)</option>
+                    <option value="temp_var">@TEMP_VAR</option>
+                    <option value="user_input">@USER_INPUT</option>
+                    <option value="new">+ 새 변수 추가</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="label">할당할 값의 유형</label>
+                <div class="type-tabs">
+                    <div class="tab" data-tab="0" onclick="switchTab(0)">📝 직접 입력</div>
+                    <div class="tab" data-tab="1" onclick="switchTab(1)">🔗 변수 참조</div>
+                    <div class="tab active" data-tab="2" onclick="switchTab(2)">📄 문서/지식</div>
+                </div>
+            </div>
+
+            <!-- Direct Input Area -->
+            <div class="form-group value-area direct-input-area" id="value-area-0">
+                <label class="label">직접 입력할 값</label>
+                <textarea class="input-box" placeholder="변수에 저장할 값을 직접 입력하세요..."></textarea>
+            </div>
+
+            <!-- Variable Reference Area -->
+            <div class="form-group value-area var-ref-area" id="value-area-1">
+                <label class="label">참조할 변수 선택</label>
+                <div class="var-list">
+                    <div class="var-item" onclick="selectVar(this)">
+                        <div class="var-item-icon">📋</div>
+                        <div class="var-item-info">
+                            <div class="var-item-name">@SYSTEM_DATE</div>
+                            <div class="var-item-desc">현재 날짜 (YYYY-MM-DD)</div>
+                        </div>
+                    </div>
+                    <div class="var-item" onclick="selectVar(this)">
+                        <div class="var-item-icon">👤</div>
+                        <div class="var-item-info">
+                            <div class="var-item-name">@USER_NAME</div>
+                            <div class="var-item-desc">현재 사용자 이름</div>
+                        </div>
+                    </div>
+                    <div class="var-item" onclick="selectVar(this)">
+                        <div class="var-item-icon">💬</div>
+                        <div class="var-item-info">
+                            <div class="var-item-name">@LAST_RESPONSE</div>
+                            <div class="var-item-desc">이전 노드의 응답값</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Document Picker Area -->
+            <div class="form-group value-area active" id="value-area-2">
+                <label class="label">참조할 문서 선택</label>
+
+                <div class="doc-picker-area">
+                    <div class="picker-hint">
+                        선택한 문서의 <b>전체 텍스트</b>가 변수에 저장됩니다.
+                    </div>
+
+                    <button class="picker-btn" onclick="openDocumentPicker()">
+                        <span>📂 문서 보관함 열기</span>
+                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path d="M9 18l6-6-6-6"/>
+                        </svg>
+                    </button>
+
+                    <div class="selected-file" id="selected-doc">
+                        <span class="selected-file-icon">📄</span>
+                        <div class="selected-file-info">
+                            <div class="selected-file-name">[HR] 2025 환불규정.pdf</div>
+                            <div class="selected-file-meta">KB_ID: kb_19283 · 2.4MB</div>
+                        </div>
+                        <div class="selected-file-remove" onclick="removeSelectedDoc()" title="선택 해제">✕</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label class="label">메모</label>
+                <textarea class="input-box" rows="3" placeholder="이 변수에 대한 설명 (선택사항)"></textarea>
+            </div>
+        </div>
+
+        <div class="footer">
+            <button class="btn btn-cancel">취소</button>
+            <button class="btn btn-apply" onclick="applyChanges()">적용</button>
+        </div>
+    </div>
+
+    <script>
+        let currentTab = 2;
+
+        function switchTab(index) {
+            currentTab = index;
+
+            // Update tab styles
+            const tabs = document.querySelectorAll('.tab');
+            tabs.forEach(t => t.classList.remove('active'));
+            tabs[index].classList.add('active');
+
+            // Update value areas
+            const areas = document.querySelectorAll('.value-area');
+            areas.forEach(a => a.classList.remove('active'));
+            document.getElementById('value-area-' + index).classList.add('active');
+        }
+
+        function selectVar(element) {
+            // Remove selection from all items
+            document.querySelectorAll('.var-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            // Add selection to clicked item
+            element.classList.add('selected');
+        }
+
+        function openDocumentPicker() {
+            // In a real implementation, this would open a document picker modal
+            alert('문서 보관함이 열립니다.');
+        }
+
+        function removeSelectedDoc() {
+            const selectedDoc = document.getElementById('selected-doc');
+            selectedDoc.style.display = 'none';
+        }
+
+        function applyChanges() {
+            const variable = document.getElementById('variable-select').value;
+            let value = '';
+
+            switch(currentTab) {
+                case 0: // Direct input
+                    value = document.querySelector('#value-area-0 textarea').value;
+                    break;
+                case 1: // Variable reference
+                    const selected = document.querySelector('.var-item.selected .var-item-name');
+                    value = selected ? selected.textContent : '';
+                    break;
+                case 2: // Document
+                    value = '[문서: 2025 환불규정.pdf]';
+                    break;
+            }
+
+            console.log('Variable:', variable);
+            console.log('Value:', value);
+            alert(`변수 "${variable}"에 값이 설정되었습니다.`);
+        }
+    </script>
+</body>
+</html>
